@@ -100,6 +100,20 @@ tr:hover td{background:rgba(212,175,55,.04)}
 .shift-middle{background:rgba(16,185,129,.18);color:#10b981}
 .shift-libur{background:rgba(239,68,68,.15);color:var(--red)}
 
+/* EXCEL-STYLE TABLE */
+.excel-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; }
+.excel-table th, .excel-table td { border: 1px solid var(--border); padding: 8px 4px; }
+.excel-table th { background: var(--bg); font-weight: 600; color: var(--text); }
+.excel-table .bg-yellow { background: #facc15; color: #000; font-weight: 700; }
+.excel-table .bg-blue { background: #3b82f6; color: #fff; font-weight: 700; }
+.excel-table .bg-green { background: #10b981; color: #fff; font-weight: 700; }
+.excel-table .bg-red { background: #ef4444; color: #fff; font-weight: 700; }
+.excel-table .bg-gray { background: var(--bg); font-weight: 700; }
+.excel-cell-red { background: #fee2e2; color: #ef4444; font-weight: 700; }
+.excel-cell-white { background: var(--card); }
+.excel-col-name { text-align: left; padding-left: 10px; font-weight: 600; }
+.row-outlet { background: #22c55e; color: #fff; font-weight: bold; text-align: left; padding: 8px; }
+
 /* TOAST */
 .toast{position:fixed;bottom:24px;right:24px;background:var(--navy);color:#fff;padding:14px 20px;border-radius:12px;font-size:13px;font-weight:500;box-shadow:0 10px 30px rgba(0,0,0,.25);transform:translateY(120px);transition:.4s;z-index:2000;display:flex;align-items:center;gap:10px}
 .toast.show{transform:translateY(0)}
@@ -222,10 +236,28 @@ tr:hover td{background:rgba(212,175,55,.04)}
 
     <!-- SHIFT -->
     <section id="page-shift" class="page hide">
+      <!-- TAMPILAN TABEL JADWAL 7 HARI -->
       <div class="card mb-20">
         <div class="flex-between mb-20">
-          <div class="section-title" style="margin:0">Jadwal Shift</div>
-          <button class="btn btn-primary" onclick="openModal('shift')">+ Tambah Shift</button>
+          <div class="section-title" style="margin:0">Jadwal Mingguan (7 Hari)</div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <label style="font-size:13px;font-weight:600">Mulai Tanggal:</label>
+            <input type="date" id="startWeekDate" class="field" style="padding:8px 12px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--text)" onchange="renderWeeklyTable()">
+            <button class="btn btn-primary" onclick="openModal('shift')">+ Input Shift</button>
+          </div>
+        </div>
+        
+        <div class="table-wrap">
+          <table class="excel-table" id="weeklyTable">
+            <!-- Di-render oleh JS -->
+          </table>
+        </div>
+      </div>
+
+      <!-- DAFTAR SEMUA SHIFT -->
+      <div class="card">
+        <div class="flex-between mb-20">
+          <div class="section-title" style="margin:0">Semua Data Shift</div>
         </div>
         <div class="table-wrap">
           <table>
@@ -410,9 +442,10 @@ document.querySelectorAll('.nav-item').forEach(el=>{
     document.getElementById('page-title').textContent = titles[page][0];
     document.getElementById('page-sub').textContent = titles[page][1];
     if(window.innerWidth < 900) toggleSidebar();
+    
     if(page==='dashboard') renderDashboard();
     if(page==='karyawan') renderEmployees();
-    if(page==='shift') renderShifts();
+    if(page==='shift') { renderShifts(); renderWeeklyTable(); }
     if(page==='kalender') renderCalendar();
     if(page==='laporan') renderReports();
     if(page==='pengaturan') renderSettings();
@@ -483,6 +516,7 @@ function saveEmployee(){
   closeModal('employee');
   renderEmployees();
   fillEmployeeSelect();
+  renderWeeklyTable(); // Update tabel 7 hari
   showToast('✅ Karyawan disimpan');
 }
 function editEmployee(id){
@@ -503,6 +537,7 @@ function deleteEmployee(id){
   saveDB();
   renderEmployees();
   fillEmployeeSelect();
+  renderWeeklyTable(); // Update tabel 7 hari
   showToast('🗑 Karyawan dihapus');
 }
 function renderEmployees(){
@@ -527,317 +562,4 @@ function renderEmployees(){
   }).join('');
 }
 
-/* ============ SHIFT ============ */
-function fillEmployeeSelect(){
-  const sel = document.getElementById('shiftEmp');
-  sel.innerHTML = DB.employees.map(e=>`<option value="${e.id}">${e.name} (${e.id})</option>`).join('');
-  const filt = document.getElementById('filterKaryawan');
-  filt.innerHTML = '<option value="">Semua Karyawan</option>' +
-    DB.employees.map(e=>`<option value="${e.id}">${e.name}</option>`).join('');
-}
-function saveShift(){
-  const empId = document.getElementById('shiftEmp').value;
-  const date = document.getElementById('shiftDate').value;
-  const type = document.getElementById('shiftType').value;
-  const timeIn = document.getElementById('shiftIn').value;
-  const timeOut = document.getElementById('shiftOut').value;
-  if(!empId || !date){ showToast('❌ Lengkapi data'); return; }
-  DB.shifts.push({ id:'S'+Date.now(), empId, date, type, timeIn, timeOut });
-  saveDB();
-  closeModal('shift');
-  renderShifts();
-  renderDashboard();
-  showToast('✅ Shift ditambahkan');
-}
-function deleteShift(id){
-  DB.shifts = DB.shifts.filter(s=>s.id!==id);
-  saveDB();
-  renderShifts();
-  renderDashboard();
-  showToast('🗑 Shift dihapus');
-}
-function renderShifts(){
-  const tbody = document.getElementById('shiftTable');
-  if(!DB.shifts.length){
-    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-2);padding:30px">Belum ada shift</td></tr>';
-    return;
-  }
-  const sorted = [...DB.shifts].sort((a,b)=>a.date.localeCompare(b.date));
-  tbody.innerHTML = sorted.map(s=>{
-    const emp = DB.employees.find(e=>e.id===s.empId);
-    const names = {pagi:'Pagi',siang:'Siang',middle:'Middle',libur:'Libur'};
-    let badgeClass = 'badge-blue';
-    if(s.type === 'libur') badgeClass = 'badge-red';
-    if(s.type === 'pagi') badgeClass = 'badge-orange';
-    if(s.type === 'middle') badgeClass = 'badge-green';
-    
-    return `<tr>
-      <td><b>${emp?emp.name:'(dihapus)'}</b></td>
-      <td>${s.date}</td>
-      <td><span class="badge ${badgeClass}">${names[s.type]}</span></td>
-      <td>${s.timeIn||'-'} - ${s.timeOut||'-'}</td>
-      <td><button class="btn btn-danger" style="padding:6px 12px;font-size:12px" onclick="deleteShift('${s.id}')">🗑</button></td>
-    </tr>`;
-  }).join('');
-}
-
-/* ============ DASHBOARD ============ */
-function renderDashboard(){
-  const total = DB.employees.length;
-  const aktif = DB.employees.filter(e=>e.status==='Aktif').length;
-  document.getElementById('statTotal').textContent = total;
-  document.getElementById('statAktif').textContent = aktif + ' aktif';
-
-  const today = new Date().toISOString().split('T')[0];
-  const todayShifts = DB.shifts.filter(s=>s.date===today);
-  document.getElementById('statMasuk').textContent = todayShifts.filter(s=>s.type!=='libur').length;
-  document.getElementById('statLibur').textContent = todayShifts.filter(s=>s.type==='libur').length;
-  document.getElementById('statShift').textContent = DB.shifts.length;
-
-  // Shift chart
-  const counts = {pagi:0,siang:0,middle:0,libur:0};
-  DB.shifts.forEach(s=>counts[s.type]++);
-  drawChart('shiftChart','doughnut',
-    ['Pagi','Siang','Middle','Libur'],
-    [counts.pagi,counts.siang,counts.middle,counts.libur],
-    ['#f59e0b','#3b82f6','#10b981','#ef4444']);
-
-  // Weekly activity
-  const days = [];
-  const dayCounts = [];
-  for(let i=6;i>=0;i--){
-    const d = new Date(); d.setDate(d.getDate()-i);
-    const ds = d.toISOString().split('T')[0];
-    days.push(d.toLocaleDateString('id-ID',{weekday:'short'}));
-    dayCounts.push(DB.shifts.filter(s=>s.date===ds && s.type!=='libur').length);
-  }
-  drawChart('weeklyChart','line', days, dayCounts, '#d4af37');
-}
-
-/* ============ CHART HELPER ============ */
-function drawChart(canvasId, type, labels, data, colors){
-  const el = document.getElementById(canvasId);
-  if(!el) return;
-  if(charts[canvasId]) charts[canvasId].destroy();
-  const isDark = document.documentElement.getAttribute('data-theme')==='dark';
-  const gridColor = isDark ? 'rgba(255,255,255,.08)' : 'rgba(15,27,61,.08)';
-  const textColor = isDark ? '#9aa6c7' : '#5b6785';
-  const isLine = type==='line';
-  charts[canvasId] = new Chart(el, {
-    type,
-    data:{
-      labels,
-      datasets:[{
-        data,
-        backgroundColor: isLine ? 'rgba(212,175,55,.15)' : colors,
-        borderColor: isLine ? (colors||'#d4af37') : (isDark?'#131c3a':'#fff'),
-        borderWidth: isLine ? 3 : 2,
-        fill: isLine,
-        tension: .4,
-        pointBackgroundColor: '#d4af37',
-        pointRadius: isLine ? 4 : 0,
-        hoverOffset: 6
-      }]
-    },
-    options:{
-      responsive:true,
-      maintainAspectRatio:true,
-      plugins:{ legend:{ display: !isLine, position:'bottom', labels:{ color:textColor, font:{family:'Inter',size:11}, padding:14, usePointStyle:true } } },
-      scales: isLine ? {
-        y:{ beginAtZero:true, ticks:{color:textColor,stepSize:1}, grid:{color:gridColor} },
-        x:{ ticks:{color:textColor}, grid:{display:false} }
-      } : {}
-    }
-  });
-}
-
-/* ============ CALENDAR ============ */
-function changeMonth(dir){
-  currentMonth += dir;
-  if(currentMonth>11){ currentMonth=0; currentYear++; }
-  if(currentMonth<0){ currentMonth=11; currentYear--; }
-  renderCalendar();
-}
-function renderCalendar(){
-  const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-  document.getElementById('monthLabel').textContent = monthNames[currentMonth] + ' ' + currentYear;
-  const filter = document.getElementById('filterKaryawan').value;
-
-  const first = new Date(currentYear, currentMonth, 1);
-  const startDay = first.getDay();
-  const daysInMonth = new Date(currentYear, currentMonth+1, 0).getDate();
-  const daysInPrev = new Date(currentYear, currentMonth, 0).getDate();
-
-  const grid = document.getElementById('calendarGrid');
-  const dow = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
-  let html = dow.map(d=>`<div class="cal-dow">${d}</div>`).join('');
-
-  // Adjust Monday-first
-  const offset = (startDay + 6) % 7;
-  const today = new Date().toISOString().split('T')[0];
-
-  for(let i=0;i<offset;i++){
-    const d = daysInPrev - offset + i + 1;
-    html += `<div class="cal-cell other"><div class="cal-date">${d}</div></div>`;
-  }
-  for(let d=1;d<=daysInMonth;d++){
-    const dateStr = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-    const isToday = dateStr===today;
-    let shifts = DB.shifts.filter(s=>s.date===dateStr);
-    if(filter) shifts = shifts.filter(s=>s.empId===filter);
-    const shiftHtml = shifts.slice(0,3).map(s=>{
-      const emp = DB.employees.find(e=>e.id===s.empId);
-      const shortName = emp ? emp.name.split(' ')[0] : '?';
-      return `<span class="cal-shift shift-${s.type}">${shortName} · ${s.type}</span>`;
-    }).join('');
-    const more = shifts.length>3 ? `<span style="font-size:10px;color:var(--text-2)">+${shifts.length-3} lagi</span>` : '';
-    html += `<div class="cal-cell ${isToday?'today':''}">
-      <div class="cal-date">${d}</div>${shiftHtml}${more}
-    </div>`;
-  }
-  const totalCells = offset + daysInMonth;
-  const remaining = (7 - (totalCells % 7)) % 7;
-  for(let i=1;i<=remaining;i++){
-    html += `<div class="cal-cell other"><div class="cal-date">${i}</div></div>`;
-  }
-  grid.innerHTML = html;
-}
-
-/* ============ REPORTS ============ */
-function renderReports(){
-  const perEmp = DB.employees.map(e=>{
-    const ss = DB.shifts.filter(s=>s.empId===e.id);
-    return {
-      name:e.name,
-      total:ss.length,
-      pagi:ss.filter(s=>s.type==='pagi').length,
-      siang:ss.filter(s=>s.type==='siang').length,
-      middle:ss.filter(s=>s.type==='middle').length,
-      libur:ss.filter(s=>s.type==='libur').length
-    };
-  });
-  document.getElementById('reportTable').innerHTML = perEmp.length ? perEmp.map(r=>`
-    <tr>
-      <td><b>${r.name}</b></td>
-      <td>${r.total}</td>
-      <td><span class="badge badge-orange">${r.pagi}</span></td>
-      <td><span class="badge badge-blue">${r.siang}</span></td>
-      <td><span class="badge badge-green">${r.middle}</span></td>
-      <td><span class="badge badge-red">${r.libur}</span></td>
-    </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--text-2);padding:30px">Belum ada data</td></tr>';
-
-  drawChart('productivityChart','bar',
-    perEmp.map(r=>r.name.split(' ')[0]),
-    perEmp.map(r=>r.total),
-    '#d4af37');
-
-  const totals = {pagi:0,siang:0,middle:0,libur:0};
-  DB.shifts.forEach(s=>totals[s.type]++);
-  drawChart('attendanceChart','doughnut',
-    ['Pagi','Siang','Middle','Libur'],
-    [totals.pagi,totals.siang,totals.middle,totals.libur],
-    ['#f59e0b','#3b82f6','#10b981','#ef4444']);
-}
-
-/* ============ EXPORT ============ */
-function exportCSV(){
-  let csv = 'Karyawan,Total,Pagi,Siang,Middle,Libur\n';
-  DB.employees.forEach(e=>{
-    const ss = DB.shifts.filter(s=>s.empId===e.id);
-    csv += `"${e.name}",${ss.length},${ss.filter(s=>s.type==='pagi').length},${ss.filter(s=>s.type==='siang').length},${ss.filter(s=>s.type==='middle').length},${ss.filter(s=>s.type==='libur').length}\n`;
-  });
-  download(csv, 'rekap_shift.csv', 'text/csv');
-  showToast('⬇ CSV diunduh');
-}
-function exportPDF(){
-  window.print();
-}
-function download(content, name, mime){
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([content],{type:mime}));
-  a.download = name;
-  a.click();
-}
-
-/* ============ SETTINGS ============ */
-function renderSettings(){
-  document.getElementById('companyName').value = DB.company.name||'';
-  document.getElementById('companyAddr').value = DB.company.addr||'';
-  document.getElementById('companyPhone').value = DB.company.phone||'';
-  document.getElementById('companyEmail').value = DB.company.email||'';
-}
-function saveCompany(){
-  DB.company = {
-    name:document.getElementById('companyName').value,
-    addr:document.getElementById('companyAddr').value,
-    phone:document.getElementById('companyPhone').value,
-    email:document.getElementById('companyEmail').value
-  };
-  saveDB();
-  showToast('✅ Profil tersimpan');
-}
-function backupData(){
-  download(JSON.stringify(DB,null,2), 'shiftku_backup_'+Date.now()+'.json', 'application/json');
-  showToast('⬇ Backup diunduh');
-}
-function restoreData(ev){
-  const f = ev.target.files[0];
-  if(!f) return;
-  const r = new FileReader();
-  r.onload = e => {
-    try{
-      const data = JSON.parse(e.target.result);
-      if(!data.employees) throw 0;
-      DB = data;
-      saveDB();
-      renderAll();
-      showToast('✅ Data berhasil di-restore');
-    }catch(err){ showToast('❌ File tidak valid'); }
-  };
-  r.readAsText(f);
-}
-function resetData(){
-  if(!confirm('Hapus SEMUA data? Tindakan ini tidak bisa dibatalkan.')) return;
-  DB = { employees:[], shifts:[], company:{name:'',addr:'',phone:'',email:''} };
-  saveDB();
-  renderAll();
-  showToast('🗑 Data direset');
-}
-
-/* ============ INIT ============ */
-function renderAll(){
-  renderDashboard();
-  renderEmployees();
-  renderShifts();
-  fillEmployeeSelect();
-  renderCalendar();
-  renderReports();
-  renderSettings();
-}
-loadDB();
-if(!DB.employees.length){
-  // sample data
-  DB.employees = [
-    {id:'EMP0001',name:'Andi Pratama',role:'Staff',div:'Operasional',status:'Aktif'},
-    {id:'EMP0002',name:'Siti Nurhaliza',role:'Supervisor',div:'Operasional',status:'Aktif'},
-    {id:'EMP0003',name:'Budi Santoso',role:'Staff',div:'IT',status:'Aktif'},
-    {id:'EMP0004',name:'Dewi Lestari',role:'Manager',div:'HRD',status:'Aktif'},
-    {id:'EMP0005',name:'Rizky Wijaya',role:'Staff',div:'IT',status:'Cuti'}
-  ];
-  const today = new Date();
-  ['pagi','siang','middle','pagi','libur'].forEach((type,i)=>{
-    DB.shifts.push({
-      id:'S'+Date.now()+i,
-      empId:DB.employees[i].id,
-      date:today.toISOString().split('T')[0],
-      type,
-      timeIn: type==='pagi'?'08:00':type==='siang'?'16:00':type==='middle'?'12:00':'',
-      timeOut: type==='pagi'?'16:00':type==='siang'?'00:00':type==='middle'?'20:00':''
-    });
-  });
-  saveDB();
-}
-renderAll();
-</script>
-</body>
-</html>
+/* ============ SHIFT ============
