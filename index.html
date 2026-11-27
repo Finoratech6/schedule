@@ -97,7 +97,7 @@ tr:hover td{background:rgba(212,175,55,.04)}
 .cal-shift{font-size:10px;padding:2px 6px;border-radius:6px;margin-top:3px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shift-pagi{background:rgba(245,158,11,.18);color:#b87700}
 .shift-siang{background:rgba(59,130,246,.18);color:#2563eb}
-.shift-malam{background:rgba(139,92,246,.18);color:#7c3aed}
+.shift-middle{background:rgba(16,185,129,.18);color:#10b981}
 .shift-libur{background:rgba(239,68,68,.15);color:var(--red)}
 
 /* TOAST */
@@ -276,7 +276,7 @@ tr:hover td{background:rgba(212,175,55,.04)}
         <div class="section-title">Rekap Jadwal</div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Karyawan</th><th>Total Shift</th><th>Pagi</th><th>Siang</th><th>Malam</th><th>Libur</th></tr></thead>
+            <thead><tr><th>Karyawan</th><th>Total Shift</th><th>Pagi</th><th>Siang</th><th>Middle</th><th>Libur</th></tr></thead>
             <tbody id="reportTable"></tbody>
           </table>
         </div>
@@ -343,7 +343,7 @@ tr:hover td{background:rgba(212,175,55,.04)}
       <div class="field"><label>Tipe</label>
         <select id="shiftType" onchange="updateShiftTime()">
           <option value="pagi">Pagi</option><option value="siang">Siang</option>
-          <option value="malam">Malam</option><option value="libur">Libur</option>
+          <option value="middle">Middle</option><option value="libur">Libur</option>
         </select>
       </div>
       <div class="field"><label>Jam Masuk</label><input type="time" id="shiftIn" value="08:00"></div>
@@ -457,7 +457,7 @@ function openModal(type){
 function closeModal(type){ document.getElementById('modal-'+type).classList.remove('show'); }
 function updateShiftTime(){
   const t = document.getElementById('shiftType').value;
-  const map = { pagi:['08:00','16:00'], siang:['16:00','00:00'], malam:['00:00','08:00'], libur:['',''] };
+  const map = { pagi:['08:00','16:00'], siang:['16:00','00:00'], middle:['12:00','20:00'], libur:['',''] };
   document.getElementById('shiftIn').value = map[t][0];
   document.getElementById('shiftOut').value = map[t][1];
 }
@@ -565,11 +565,16 @@ function renderShifts(){
   const sorted = [...DB.shifts].sort((a,b)=>a.date.localeCompare(b.date));
   tbody.innerHTML = sorted.map(s=>{
     const emp = DB.employees.find(e=>e.id===s.empId);
-    const names = {pagi:'Pagi',siang:'Siang',malam:'Malam',libur:'Libur'};
+    const names = {pagi:'Pagi',siang:'Siang',middle:'Middle',libur:'Libur'};
+    let badgeClass = 'badge-blue';
+    if(s.type === 'libur') badgeClass = 'badge-red';
+    if(s.type === 'pagi') badgeClass = 'badge-orange';
+    if(s.type === 'middle') badgeClass = 'badge-green';
+    
     return `<tr>
       <td><b>${emp?emp.name:'(dihapus)'}</b></td>
       <td>${s.date}</td>
-      <td><span class="badge badge-${s.type==='libur'?'red':'blue'}">${names[s.type]}</span></td>
+      <td><span class="badge ${badgeClass}">${names[s.type]}</span></td>
       <td>${s.timeIn||'-'} - ${s.timeOut||'-'}</td>
       <td><button class="btn btn-danger" style="padding:6px 12px;font-size:12px" onclick="deleteShift('${s.id}')">🗑</button></td>
     </tr>`;
@@ -590,12 +595,12 @@ function renderDashboard(){
   document.getElementById('statShift').textContent = DB.shifts.length;
 
   // Shift chart
-  const counts = {pagi:0,siang:0,malam:0,libur:0};
+  const counts = {pagi:0,siang:0,middle:0,libur:0};
   DB.shifts.forEach(s=>counts[s.type]++);
   drawChart('shiftChart','doughnut',
-    ['Pagi','Siang','Malam','Libur'],
-    [counts.pagi,counts.siang,counts.malam,counts.libur],
-    ['#f59e0b','#3b82f6','#8b5cf6','#ef4444']);
+    ['Pagi','Siang','Middle','Libur'],
+    [counts.pagi,counts.siang,counts.middle,counts.libur],
+    ['#f59e0b','#3b82f6','#10b981','#ef4444']);
 
   // Weekly activity
   const days = [];
@@ -707,7 +712,7 @@ function renderReports(){
       total:ss.length,
       pagi:ss.filter(s=>s.type==='pagi').length,
       siang:ss.filter(s=>s.type==='siang').length,
-      malam:ss.filter(s=>s.type==='malam').length,
+      middle:ss.filter(s=>s.type==='middle').length,
       libur:ss.filter(s=>s.type==='libur').length
     };
   });
@@ -717,7 +722,7 @@ function renderReports(){
       <td>${r.total}</td>
       <td><span class="badge badge-orange">${r.pagi}</span></td>
       <td><span class="badge badge-blue">${r.siang}</span></td>
-      <td><span class="badge badge-gold">${r.malam}</span></td>
+      <td><span class="badge badge-green">${r.middle}</span></td>
       <td><span class="badge badge-red">${r.libur}</span></td>
     </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--text-2);padding:30px">Belum ada data</td></tr>';
 
@@ -726,20 +731,20 @@ function renderReports(){
     perEmp.map(r=>r.total),
     '#d4af37');
 
-  const totals = {pagi:0,siang:0,malam:0,libur:0};
+  const totals = {pagi:0,siang:0,middle:0,libur:0};
   DB.shifts.forEach(s=>totals[s.type]++);
   drawChart('attendanceChart','doughnut',
-    ['Pagi','Siang','Malam','Libur'],
-    [totals.pagi,totals.siang,totals.malam,totals.libur],
-    ['#f59e0b','#3b82f6','#8b5cf6','#ef4444']);
+    ['Pagi','Siang','Middle','Libur'],
+    [totals.pagi,totals.siang,totals.middle,totals.libur],
+    ['#f59e0b','#3b82f6','#10b981','#ef4444']);
 }
 
 /* ============ EXPORT ============ */
 function exportCSV(){
-  let csv = 'Karyawan,Total,Pagi,Siang,Malam,Libur\n';
+  let csv = 'Karyawan,Total,Pagi,Siang,Middle,Libur\n';
   DB.employees.forEach(e=>{
     const ss = DB.shifts.filter(s=>s.empId===e.id);
-    csv += `"${e.name}",${ss.length},${ss.filter(s=>s.type==='pagi').length},${ss.filter(s=>s.type==='siang').length},${ss.filter(s=>s.type==='malam').length},${ss.filter(s=>s.type==='libur').length}\n`;
+    csv += `"${e.name}",${ss.length},${ss.filter(s=>s.type==='pagi').length},${ss.filter(s=>s.type==='siang').length},${ss.filter(s=>s.type==='middle').length},${ss.filter(s=>s.type==='libur').length}\n`;
   });
   download(csv, 'rekap_shift.csv', 'text/csv');
   showToast('⬇ CSV diunduh');
@@ -820,14 +825,14 @@ if(!DB.employees.length){
     {id:'EMP0005',name:'Rizky Wijaya',role:'Staff',div:'IT',status:'Cuti'}
   ];
   const today = new Date();
-  ['pagi','siang','malam','pagi','libur'].forEach((type,i)=>{
+  ['pagi','siang','middle','pagi','libur'].forEach((type,i)=>{
     DB.shifts.push({
       id:'S'+Date.now()+i,
       empId:DB.employees[i].id,
       date:today.toISOString().split('T')[0],
       type,
-      timeIn: type==='pagi'?'08:00':type==='siang'?'16:00':type==='malam'?'00:00':'',
-      timeOut: type==='pagi'?'16:00':type==='siang'?'00:00':type==='malam'?'08:00':''
+      timeIn: type==='pagi'?'08:00':type==='siang'?'16:00':type==='middle'?'12:00':'',
+      timeOut: type==='pagi'?'16:00':type==='siang'?'00:00':type==='middle'?'20:00':''
     });
   });
   saveDB();
