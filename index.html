@@ -112,7 +112,6 @@ tr:hover td{background:rgba(212,175,55,.04)}
 .excel-cell-red { background: #fee2e2; color: #ef4444; font-weight: 700; }
 .excel-cell-white { background: var(--card); }
 .excel-col-name { text-align: left; padding-left: 10px; font-weight: 600; }
-.row-outlet { background: #22c55e; color: #fff; font-weight: bold; text-align: left; padding: 8px; }
 
 /* TOAST */
 .toast{position:fixed;bottom:24px;right:24px;background:var(--navy);color:#fff;padding:14px 20px;border-radius:12px;font-size:13px;font-weight:500;box-shadow:0 10px 30px rgba(0,0,0,.25);transform:translateY(120px);transition:.4s;z-index:2000;display:flex;align-items:center;gap:10px}
@@ -516,7 +515,7 @@ function saveEmployee(){
   closeModal('employee');
   renderEmployees();
   fillEmployeeSelect();
-  renderWeeklyTable(); // Update tabel 7 hari
+  renderWeeklyTable();
   showToast('✅ Karyawan disimpan');
 }
 function editEmployee(id){
@@ -537,7 +536,7 @@ function deleteEmployee(id){
   saveDB();
   renderEmployees();
   fillEmployeeSelect();
-  renderWeeklyTable(); // Update tabel 7 hari
+  renderWeeklyTable();
   showToast('🗑 Karyawan dihapus');
 }
 function renderEmployees(){
@@ -629,12 +628,11 @@ function renderWeeklyTable() {
 
   let html = '';
   const daysIndo = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-  const daysShort = ['M', 'S', 'S', 'R', 'K', 'J', 'S'];
   let currentDates = [];
   
   // --- HEADER BARIS 1 (Nama Hari & Tanggal) ---
   html += '<tr>';
-  html += '<th class="bg-yellow" rowspan="2" style="text-align:left; padding-left:10px; min-width:140px;">NAMA KARYAWAN</th>';
+  html += '<th class="bg-yellow" style="text-align:left; padding-left:10px; min-width:140px;">NAMA KARYAWAN</th>';
   for (let i = 0; i < 7; i++) {
     const d = new Date(startDate); d.setDate(d.getDate() + i);
     currentDates.push(d);
@@ -642,19 +640,7 @@ function renderWeeklyTable() {
     const bgStyle = isWeekend ? 'background:#ef4444;color:#fff;' : '';
     html += `<th colspan="2" style="${bgStyle}">${daysIndo[d.getDay()].substring(0,3)}, ${d.getDate()}</th>`;
   }
-  html += '<th class="bg-gray" rowspan="2" style="min-width:50px;">TOTAL</th>';
-  html += '</tr>';
-
-  // --- HEADER BARIS 2 (Pasaran & Inisial) ---
-  html += '<tr>';
-  for (let i = 0; i < 7; i++) {
-    const d = currentDates[i];
-    const pasaran = ['Wage', 'Kliwon', 'Legi', 'Pahing', 'Pon'][d.getDate() % 5]; 
-    const isWeekend = d.getDay() === 0;
-    const bgStyle = isWeekend ? 'background:#ef4444;color:#fff;' : 'background:#ef4444;color:#fff;';
-    html += `<th style="font-size:10px; ${bgStyle}">${pasaran.substring(0,2)}</th>`;
-    html += `<th style="font-size:10px; ${bgStyle}">${daysShort[d.getDay()]}</th>`;
-  }
+  html += '<th class="bg-gray" style="min-width:50px;">TOTAL</th>';
   html += '</tr>';
 
   // --- BODY (Karyawan) ---
